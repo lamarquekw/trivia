@@ -207,6 +207,31 @@ button {
     border: 2px solid var(--cream);
   }
 
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: var(--sand);
+    color: #6d5b4e;
+    white-space: nowrap;
+  }
+  .pill-easy {
+    background: var(--ok-soft);
+    color: #355d3a;
+  }
+  .pill-medium {
+    background: #fbeee5;
+    color: var(--accent-d);
+  }
+  .pill-hard {
+    background: #f8e3df;
+    color: var(--err);
+  }
+
   /* ---------- surfaces ---------- */
   .panel {
     background: var(--card);
