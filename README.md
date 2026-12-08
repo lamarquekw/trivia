@@ -1,0 +1,3 @@
+# Trivia
+
+A trivia project.
