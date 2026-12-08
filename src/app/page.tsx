@@ -1,69 +1,71 @@
-import Image from "next/image";
+const CATEGORIES = ["All", "History", "Science", "Geography", "Film", "Sport"];
+const ANSWERS = ["Jupiter", "Saturn", "Neptune", "Mars"];
 
+// Static preview of the design system; game logic comes later.
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col">
+      <header className="flex min-h-[62px] items-center justify-between gap-2.5 px-4 pt-3.5 pb-2">
+        <div className="brand">
+          TRIVIA<small>Quiz night</small>
+        </div>
+        <div className="seg" role="tablist" aria-label="Mode">
+          <button role="tab" aria-selected="true">
+            Solo
+          </button>
+          <button role="tab" aria-selected="false">
+            Friends
+          </button>
+        </div>
+      </header>
+
+      <nav className="flex gap-2 overflow-x-auto px-3.5 py-2 [scrollbar-width:none]">
+        {CATEGORIES.map((c, i) => (
+          <button key={c} className={`chip ${i === 2 ? "on" : ""}`}>
+            {c}
+          </button>
+        ))}
+      </nav>
+
+      <div className="steps px-4 pt-3 pb-3">
+        <div className="done">Q1</div>
+        <div className="done">Q2</div>
+        <div className="cur">Q3</div>
+        <div>Q4</div>
+        <div>Q5</div>
+      </div>
+
+      <section className="flex-1 px-4 pb-5">
+        <div className="panel mb-3.5">
+          <h2>Science · Question 3 of 5</h2>
+          <p className="title mb-4 leading-snug">
+            Which planet has the most known moons?
           </p>
+          <div className="flex flex-col gap-2.5">
+            {ANSWERS.map((a, i) => (
+              <button key={a} className={`opt ${i === 1 ? "on" : ""}`}>
+                <span className="radio" />
+                <b className="flex-1 text-[15px]">{a}</b>
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="panel">
+          <h2>Score</h2>
+          <div className="flex items-baseline justify-between text-[14.5px]">
+            <span className="text-muted">2 of 2 correct</span>
+            <span className="text-lg font-extrabold">200 pts</span>
+          </div>
+          <div className="bar mt-2">
+            <i style={{ width: "40%" }} />
+          </div>
         </div>
-      </main>
-    </div>
+      </section>
+
+      <footer className="foot sticky bottom-0">
+        <button className="btn btn-primary btn-block">Lock in answer</button>
+      </footer>
+    </main>
   );
 }
