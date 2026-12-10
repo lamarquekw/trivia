@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { CATEGORIES, QUESTIONS, TYPE_LABEL } from "@/lib/questions";
+import { useEffect, useState } from "react";
+import { loadOpenTdb, useAllQuestions, useOpenTdb } from "@/lib/opentdb";
+import { categoriesOf, TYPE_LABEL } from "@/lib/questions";
 import { useAnswers } from "@/lib/score";
 import QuestionMeta from "./QuestionMeta";
 import ScoreTracker from "./ScoreTracker";
@@ -14,12 +15,25 @@ export default function QuestionList() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
   const answers = useAnswers();
+  const questions = useAllQuestions();
+  const remote = useOpenTdb();
+
+  // First visit: download a set from Open Trivia DB (kept in this browser afterwards).
+  useEffect(() => {
+    loadOpenTdb();
+  }, []);
 
   const words = norm(query).split(/\s+/).filter(Boolean);
-  const results = QUESTIONS.filter((q) => {
+  const results = questions.filter((q) => {
     if (category !== "All" && q.category !== category) return false;
     const haystack = norm(
-      [q.question, q.category, q.difficulty, TYPE_LABEL[q.type]].join(" "),
+      [
+        q.question,
+        q.category,
+        q.difficulty,
+        TYPE_LABEL[q.type],
+        q.source === "opentdb" ? "open trivia db opentdb" : "",
+      ].join(" "),
     );
     return words.every((w) => haystack.includes(w));
   });
@@ -59,7 +73,7 @@ export default function QuestionList() {
         aria-label="Categories"
         className="flex gap-2 overflow-x-auto px-4 py-1.5 [scrollbar-width:none]"
       >
-        {["All", ...CATEGORIES].map((c) => (
+        {["All", ...categoriesOf(questions)].map((c) => (
           <button
             key={c}
             className="chip"
@@ -73,6 +87,26 @@ export default function QuestionList() {
 
       <div className="flex flex-col gap-3 px-4 pt-3 pb-6">
         <ScoreTracker />
+
+        <section className="panel flex items-center gap-3" aria-live="polite">
+          <div className="flex-1 text-[13.5px] leading-snug">
+            <b className="block">Open Trivia DB</b>
+            <span className="text-muted">
+              {remote.status === "loading"
+                ? "Loading medium geography questions…"
+                : remote.questions.length
+                  ? `${remote.questions.length} medium geography questions added${remote.error ? ` · ${remote.error}` : ""}`
+                  : remote.error ?? "Medium geography questions from opentdb.com"}
+            </span>
+          </div>
+          <button
+            className="btn btn-ghost h-10! rounded-xl! px-3.5! text-[13.5px]!"
+            disabled={remote.status === "loading"}
+            onClick={() => loadOpenTdb({ replace: true })}
+          >
+            {remote.questions.length ? "New set" : "Retry"}
+          </button>
+        </section>
 
         <p className="eyebrow mt-2" aria-live="polite">
           {results.length} question{results.length === 1 ? "" : "s"}

@@ -1,13 +1,14 @@
 "use client";
 
-import { QUESTIONS } from "@/lib/questions";
+import { useAllQuestions } from "@/lib/opentdb";
 import { resetAnswers, useAnswers } from "@/lib/score";
 
 export default function ScoreTracker({ compact = false }: { compact?: boolean }) {
   const answers = useAnswers();
-  const total = QUESTIONS.length;
-  const answered = QUESTIONS.filter((q) => answers[q.id]).length;
-  const correct = QUESTIONS.filter((q) => answers[q.id]?.correct).length;
+  const questionIds = useAllQuestions().map((q) => q.id);
+  const total = questionIds.length;
+  const answered = questionIds.filter((id) => answers[id]).length;
+  const correct = questionIds.filter((id) => answers[id]?.correct).length;
   const accuracy = answered ? Math.round((correct / answered) * 100) : 0;
 
   return (
@@ -44,7 +45,7 @@ export default function ScoreTracker({ compact = false }: { compact?: boolean })
         aria-valuenow={answered}
         aria-label="Questions answered"
       >
-        <i style={{ width: `${(answered / total) * 100}%` }} />
+        <i style={{ width: `${total ? (answered / total) * 100 : 0}%` }} />
       </div>
     </section>
   );

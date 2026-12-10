@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import QuestionView from "@/components/QuestionView";
-import { QUESTIONS, getQuestion, nextQuestionId } from "@/lib/questions";
+import QuestionScreen, { QuestionSkeleton } from "@/components/QuestionScreen";
+import { QUESTIONS } from "@/lib/questions";
+
+// Built-in questions are prerendered. Open Trivia DB questions ("otdb-…") live in
+// the player's browser, so their pages render there.
+const isKnownId = (id: string) => id.startsWith("otdb-") || QUESTIONS.some((q) => q.id === id);
 
 export function generateStaticParams() {
   return QUESTIONS.map((q) => ({ id: q.id }));
@@ -10,8 +14,10 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/questions/[id]">) {
   const { id } = await params;
-  const q = getQuestion(id);
-  return { title: q ? `${q.category} question · Trivia` : "Question not found · Trivia" };
+  const q = QUESTIONS.find((x) => x.id === id);
+  return {
+    title: q ? `${q.category} question · Trivia` : id.startsWith("otdb-") ? "Question · Trivia" : "Question not found · Trivia",
+  };
 }
 
 // The shell renders instantly; the question itself reads the URL inside Suspense.
@@ -35,25 +41,6 @@ export default function QuestionPage({ params }: PageProps<"/questions/[id]">) {
 
 async function QuestionDetails({ params }: { params: PageProps<"/questions/[id]">["params"] }) {
   const { id } = await params;
-  const question = getQuestion(id);
-  if (!question) notFound();
-  const index = QUESTIONS.findIndex((q) => q.id === id);
-  return (
-    <QuestionView
-      question={question}
-      nextId={nextQuestionId(id)}
-      position={`${index + 1} of ${QUESTIONS.length}`}
-    />
-  );
-}
-
-function QuestionSkeleton() {
-  return (
-    <div className="flex flex-col gap-3.5 px-4" aria-busy="true" aria-label="Loading question">
-      <div className="panel h-[132px] animate-pulse" />
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="h-[54px] animate-pulse rounded-2xl border-[1.5px] border-line bg-white" />
-      ))}
-    </div>
-  );
+  if (!isKnownId(id)) notFound();
+  return <QuestionScreen id={id} />;
 }

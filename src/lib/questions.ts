@@ -11,6 +11,8 @@ export type Question = {
   options: string[];
   answer: string;
   explanation?: string;
+  /** Set for questions loaded from Open Trivia DB; built-in questions leave it out. */
+  source?: "opentdb";
 };
 
 export const TYPE_LABEL: Record<QuestionType, string> = {
@@ -357,13 +359,6 @@ export const QUESTIONS: Question[] = [
   },
 ];
 
-export const CATEGORIES = Array.from(new Set(QUESTIONS.map((q) => q.category)));
-
-export function getQuestion(id: string): Question | undefined {
-  return QUESTIONS.find((q) => q.id === id);
-}
-
-export function nextQuestionId(id: string): string | undefined {
-  const i = QUESTIONS.findIndex((q) => q.id === id);
-  return i >= 0 && i < QUESTIONS.length - 1 ? QUESTIONS[i + 1].id : undefined;
+export function categoriesOf(questions: Question[]): string[] {
+  return Array.from(new Set(questions.map((q) => q.category)));
 }
