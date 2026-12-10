@@ -50,7 +50,7 @@ Hosts and players can type any topic and get an AI-written quiz in English and A
 |---|---|
 | `OPENROUTER_API_KEY` | Required. Without it the AI options are hidden. |
 | `OPENROUTER_MODEL` | Model to use. Default `google/gemma-4-31b-it:free`. |
-| `OPENROUTER_FALLBACK_MODELS` | Comma-separated models to try when the main one is busy. Default `openrouter/free`; set `none` to turn fallbacks off. |
+| `OPENROUTER_FALLBACK_MODELS` | Comma-separated models to try, in order, when the main one is busy. Default: `meta/muse-ember-1.1:free`, `nvidia/nemotron-3.5-super-vl:free`, `nvidia/nemotron-3.5-lightning:free`, `openrouter/free`. Set `none` to turn fallbacks off. |
 
 Locally, put the key in `.env.local`, which git ignores. On Vercel, add it under **Settings → Environment Variables**. Free models are rate-limited and can take a minute or more to write a quiz.
 

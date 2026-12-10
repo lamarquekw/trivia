@@ -6,11 +6,19 @@ import { categories, type CategoryId, type Difficulty, type Question, type Text 
 // AI-written quizzes on any topic, via OpenRouter (https://openrouter.ai).
 //   OPENROUTER_API_KEY          required
 //   OPENROUTER_MODEL            default google/gemma-4-31b-it:free
-//   OPENROUTER_FALLBACK_MODELS  comma list tried when the main model is busy;
-//                               default openrouter/free ("none" to disable)
+//   OPENROUTER_FALLBACK_MODELS  comma list tried in order when the main model is busy;
+//                               default DEFAULT_FALLBACKS ("none" to disable)
 
 const API = "https://openrouter.ai/api/v1/chat/completions";
 export const DEFAULT_MODEL = "google/gemma-4-31b-it:free";
+// Free models that answered fastest with valid quiz JSON when tested; the
+// openrouter/free router is last because it can pick slow reasoning models.
+const DEFAULT_FALLBACKS = [
+  "meta/muse-ember-1.1:free",
+  "nvidia/nemotron-3.5-super-vl:free",
+  "nvidia/nemotron-3.5-lightning:free",
+  "openrouter/free",
+];
 const MAX_TOPIC = 80;
 export const AI_MIN = 5;
 export const AI_MAX = 15;
@@ -28,7 +36,7 @@ export const aiConfigured = () => Boolean(process.env.OPENROUTER_API_KEY);
 
 function models() {
   const main = process.env.OPENROUTER_MODEL?.trim() || DEFAULT_MODEL;
-  const raw = process.env.OPENROUTER_FALLBACK_MODELS?.trim() ?? "openrouter/free";
+  const raw = process.env.OPENROUTER_FALLBACK_MODELS?.trim() || DEFAULT_FALLBACKS.join(",");
   const fallbacks = raw.toLowerCase() === "none" ? [] : raw.split(",").map((m) => m.trim()).filter(Boolean);
   return [main, ...fallbacks.filter((m) => m !== main)];
 }
@@ -135,7 +143,8 @@ async function ask(model: string, topic: string, count: number) {
       temperature: 0.7,
       messages: [{ role: "user", content: prompt(topic, count) }],
     }),
-    signal: AbortSignal.timeout(120_000),
+    // Leave time for the fallbacks within the route's limit.
+    signal: AbortSignal.timeout(90_000),
   });
   const data = (await res.json().catch(() => null)) as {
     model?: string;
@@ -143,7 +152,9 @@ async function ask(model: string, topic: string, count: number) {
     choices?: { message?: { content?: string } }[];
   } | null;
   if (!res.ok || data?.error) {
-    const busy = res.status === 429 || res.status >= 500 || (data?.error && res.ok);
+    // 429 = rate-limited: retrying soon rarely helps, so callers move to the next model.
+    if (res.status === 429) throw new AiError("rate-limited", 429);
+    const busy = res.status >= 500 || (data?.error && res.ok);
     throw new AiError(data?.error?.message ?? `OpenRouter error ${res.status}`, busy ? 503 : 502);
   }
   const content = data?.choices?.[0]?.message?.content;
@@ -162,8 +173,8 @@ export async function generateQuiz(rawTopic: unknown, rawCount: unknown = 10) {
   const count = Math.min(AI_MAX, Math.max(AI_MIN, Math.round(Number(rawCount) || 10)));
 
   let last: unknown;
-  for (const [i, model] of models().entries()) {
-    for (let attempt = 0; attempt < (i === 0 ? 3 : 2); attempt++) {
+  for (const model of models()) {
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const started = Date.now();
         const reply = await ask(model, topic, count);
@@ -174,13 +185,13 @@ export async function generateQuiz(rawTopic: unknown, rawCount: unknown = 10) {
       } catch (e) {
         last = e;
         console.warn(`AI quiz: ${model} attempt ${attempt + 1} failed: ${(e as Error).message}`);
-        // Busy or malformed: retry; anything else (bad key, unknown model): next model.
+        // Busy or malformed reply: retry once; rate-limited, timed out, bad key or unknown model: next model.
         if (!(e instanceof AiError) || e.status !== 503) break;
-        await sleep(2000 * (attempt + 1));
+        await sleep(2000);
       }
     }
   }
-  if (last instanceof AiError && last.status === 503) {
+  if (last instanceof AiError && (last.status === 503 || last.status === 429)) {
     throw new AiError("The AI is busy right now. Please try again in a minute.", 503);
   }
   console.error("AI quiz failed", last);
