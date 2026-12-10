@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { GameView } from "@/lib/game-types";
-import { getQuestion } from "@/lib/questions";
-import { arrange } from "@/lib/shuffle";
 import { getQuiz } from "@/lib/quizzes";
 import { t } from "@/lib/i18n";
 import { useLang } from "@/lib/store";
@@ -36,10 +34,10 @@ export function HostGame({ pin }: { pin: string }) {
   }
   if (!game) return <Notice text={error ?? t("loading", lang)} lang={lang} />;
 
-  const quiz = getQuiz(game.quizId)!;
-  const q = game.questionId ? getQuestion(game.questionId) : undefined;
-  // Same seeded order as the server and every other screen in this game.
-  const options = q ? arrange(q, pin).options : [];
+  const quizName = getQuiz(game.quizId)?.name[lang] ?? (game.title ? `✨ ${game.title[lang]}` : "");
+  // Sent by the server, options already in this game's shuffled order.
+  const q = game.current;
+  const options = q?.options ?? [];
   const isLast = game.qIndex + 1 >= game.total;
 
   const act = async (body: object) => {
@@ -89,7 +87,7 @@ export function HostGame({ pin }: { pin: string }) {
     <div className="mx-auto max-w-6xl px-4 py-6">
       <div className="card flex flex-wrap items-center justify-between gap-3 px-5 py-3">
         <div>
-          <p className="font-display font-bold text-brand-navy">{quiz.name[lang]}</p>
+          <p className="font-display font-bold text-brand-navy">{quizName}</p>
           {game.phase !== "lobby" && game.phase !== "finished" && (
             <p className="text-sm text-muted">
               {t("questionLabel", lang)} {game.qIndex + 1} / {game.total}

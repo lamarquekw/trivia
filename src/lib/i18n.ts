@@ -185,6 +185,30 @@ const ui = {
   moreNew: { en: "New set", ar: "مجموعة جديدة" },
   moreRetry: { en: "Retry", ar: "إعادة المحاولة" },
   questionGone: { en: "This question was loaded in another browser or replaced by a newer set.", ar: "تم تحميل هذا السؤال في متصفح آخر أو استُبدل بمجموعة أحدث." },
+  // ---- AI quizzes ----
+  aiTitle: { en: "AI quiz on any topic", ar: "مسابقة بالذكاء الاصطناعي عن أي موضوع" },
+  aiBlurb: {
+    en: "Type any topic and AI writes the questions in English and Arabic.",
+    ar: "اكتب أي موضوع وسيكتب الذكاء الاصطناعي الأسئلة بالعربية والإنجليزية.",
+  },
+  aiTopic: { en: "Topic", ar: "الموضوع" },
+  aiPlaceholder: { en: "e.g. Space, ancient Egypt, football, dinosaurs…", ar: "مثلاً: الفضاء، مصر القديمة، كرة القدم، الديناصورات…" },
+  aiCount: { en: "Questions", ar: "عدد الأسئلة" },
+  aiCreate: { en: "Write the quiz", ar: "اكتب المسابقة" },
+  aiHostCreate: { en: "Write questions and create PIN", ar: "اكتب الأسئلة وأنشئ الرمز" },
+  aiWriting: {
+    en: "AI is writing your questions… this can take up to a minute.",
+    ar: "يكتب الذكاء الاصطناعي أسئلتك… قد يستغرق ذلك دقيقة.",
+  },
+  aiNote: {
+    en: "AI can make mistakes, so check anything important.",
+    ar: "قد يخطئ الذكاء الاصطناعي، فتحقق من أي معلومة مهمة.",
+  },
+  aiPractice: { en: "Practise any topic", ar: "تدرّب على أي موضوع" },
+  aiLoaded: { en: "{n} AI questions on “{topic}”", ar: "{n} أسئلة بالذكاء الاصطناعي عن «{topic}»" },
+  aiPlay: { en: "Play them", ar: "العبها" },
+  aiClear: { en: "Remove", ar: "إزالة" },
+  aiBadge: { en: "AI", ar: "ذكاء اصطناعي" },
 } satisfies Record<string, Record<Lang, string>>;
 
 export type UiKey = keyof typeof ui;

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { getQuiz, poolSize, QUESTION_SECONDS, quizLength, TIMER_CHOICES } from "@/lib/quizzes";
 import { t } from "@/lib/i18n";
@@ -23,6 +23,10 @@ export function HostStart({ quizId }: { quizId: string }) {
   const lang = useLang();
   const router = useRouter();
   const quiz = getQuiz(quizId);
+  const isAi = quizId === "ai";
+  const params = useSearchParams();
+  const [topic, setTopic] = useState(() => (params.get("topic") ?? "").slice(0, 80));
+  const [count, setCount] = useState(10);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [seconds, setSeconds] = useState<number>(QUESTION_SECONDS);
@@ -34,7 +38,7 @@ export function HostStart({ quizId }: { quizId: string }) {
   const teamsOk =
     !useTeams || (teamList.length >= 2 && new Set(teamList.map((x) => x.toLowerCase())).size === teamList.length);
 
-  if (!quiz) return <p className="mx-auto max-w-3xl px-4 py-12 text-muted">{t("notFound", lang)}</p>;
+  if (!quiz && !isAi) return <p className="mx-auto max-w-3xl px-4 py-12 text-muted">{t("notFound", lang)}</p>;
 
   const create = async () => {
     setBusy(true);
@@ -44,14 +48,22 @@ export function HostStart({ quizId }: { quizId: string }) {
       const res = await fetch("/api/games", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ quizId, seen, seconds, teams: useTeams ? teamList : [] }),
+        body: JSON.stringify({
+          quizId,
+          seen,
+          seconds,
+          teams: useTeams ? teamList : [],
+          ...(isAi ? { ai: { topic, count } } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed");
       localStorage.setItem(hostKeyFor(data.pin), data.hostKey);
-      // Most recent last; keep the list bounded.
-      const next = [...seen.filter((id) => !data.questionIds.includes(id)), ...data.questionIds].slice(-300);
-      localStorage.setItem(SEEN_KEY, JSON.stringify(next));
+      if (!isAi) {
+        // Most recent last; keep the list bounded.
+        const next = [...seen.filter((id) => !data.questionIds.includes(id)), ...data.questionIds].slice(-300);
+        localStorage.setItem(SEEN_KEY, JSON.stringify(next));
+      }
       router.push(`/host/game/${data.pin}`);
     } catch (e) {
       setError((e as Error).message);
@@ -66,15 +78,22 @@ export function HostStart({ quizId }: { quizId: string }) {
       </Link>
       <div className="card mt-3 animate-rise p-6 sm:p-8">
         <p className="text-5xl" aria-hidden>
-          🎮
+          {isAi ? "✨" : "🎮"}
         </p>
-        <h1 className="mt-3 font-display text-3xl font-bold text-brand-navy">{quiz.name[lang]}</h1>
-        <p className="mt-2 text-muted">{quiz.blurb[lang]}</p>
-        <p className="mt-5 rounded-2xl bg-brand-mist p-4 leading-7">🎲 
-          {t("drawInfo", lang)
-            .replace("{n}", String(quizLength(quiz)))
-            .replace("{pool}", String(poolSize(quiz)))}
-        </p>
+        <h1 className="mt-3 font-display text-3xl font-bold text-brand-navy">{quiz ? quiz.name[lang] : t("aiTitle", lang)}</h1>
+        <p className="mt-2 text-muted">{quiz ? quiz.blurb[lang] : t("aiBlurb", lang)}</p>
+        {quiz ? (
+          <p className="mt-5 rounded-2xl bg-brand-mist p-4 leading-7">🎲 
+            {t("drawInfo", lang)
+              .replace("{n}", String(quizLength(quiz)))
+              .replace("{pool}", String(poolSize(quiz)))}
+          </p>
+        ) : (
+          <div className="mt-5 rounded-2xl bg-brand-mist p-4">
+            <AiFields topic={topic} setTopic={setTopic} count={count} setCount={setCount} disabled={busy} />
+            <p className="mt-3 text-xs text-muted">ℹ️ {t("aiNote", lang)}</p>
+          </div>
+        )}
         <p className="mt-3 rounded-2xl bg-sun-bg p-4 leading-7">⚡ {t("speedRule", lang)}</p>
 
         <fieldset className="mt-6">
@@ -146,13 +165,62 @@ export function HostStart({ quizId }: { quizId: string }) {
         <button
           type="button"
           onClick={create}
-          disabled={busy || !teamsOk}
+          disabled={busy || !teamsOk || (isAi && topic.trim().length < 2)}
           className="btn-primary mt-6 w-full px-8 py-3.5 text-lg sm:w-auto"
         >
-          {busy ? t("creating", lang) : t("startHosting", lang)}
+          {busy ? t("creating", lang) : isAi ? `✨ ${t("aiHostCreate", lang)}` : t("startHosting", lang)}
         </button>
+        {busy && isAi && <p className="mt-3 animate-pulse text-muted">✨ {t("aiWriting", lang)}</p>}
         {error && <p className="mt-3 rounded-2xl bg-bad-bg px-4 py-2.5 text-bad">{error}</p>}
       </div>
+    </div>
+  );
+}
+
+/** Topic and number of questions for an AI quiz. */
+export function AiFields({
+  topic,
+  setTopic,
+  count,
+  setCount,
+  disabled,
+}: {
+  topic: string;
+  setTopic: (v: string) => void;
+  count: number;
+  setCount: (n: number) => void;
+  disabled?: boolean;
+}) {
+  const lang = useLang();
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="min-w-56 flex-1">
+        <span className="text-sm font-medium text-muted">{t("aiTopic", lang)}</span>
+        <input
+          value={topic}
+          maxLength={80}
+          disabled={disabled}
+          onChange={(e) => setTopic(e.target.value)}
+          placeholder={t("aiPlaceholder", lang)}
+          className="field mt-1 bg-white"
+          data-testid="ai-topic"
+        />
+      </label>
+      <label>
+        <span className="text-sm font-medium text-muted">{t("aiCount", lang)}</span>
+        <select
+          value={count}
+          disabled={disabled}
+          onChange={(e) => setCount(Number(e.target.value))}
+          className="field mt-1 bg-white"
+        >
+          {[5, 10, 15].map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </label>
     </div>
   );
 }

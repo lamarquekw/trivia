@@ -67,7 +67,7 @@ export function HostingGames() {
         {games.map((h) => (
           <li key={h.pin} className="flex flex-wrap items-center gap-3 rounded-2xl bg-brand-mist p-3 ps-4">
             <div className="flex-1">
-              <p className="font-bold text-brand-dark">{getQuiz(h.game.quizId)?.name[lang] ?? h.game.quizId}</p>
+              <p className="font-bold text-brand-dark">{getQuiz(h.game.quizId)?.name[lang] ?? h.game.title?.[lang] ?? h.game.quizId}</p>
               <p className="text-sm text-muted">
                 {t("gamePin", lang)} <b dir="ltr" className="tabular-nums">{h.pin}</b> ·{" "}
                 {h.game.phase === "lobby"

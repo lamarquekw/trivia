@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomBytes, randomInt } from "node:crypto";
-import { getQuestion } from "../questions";
+import { getQuestion, type Question, type Text } from "../questions";
 import { drawQuestions, getQuiz, POINTS_MULTIPLIER, QUESTION_SECONDS, TIMER_CHOICES } from "../quizzes";
 import { arrange } from "../shuffle";
 import type { GameView, Phase, PlayerReport, QuestionReport, RankedPlayer, RankedTeam } from "../game-types";
@@ -39,6 +39,9 @@ type State = {
   pausedAt: number | null;
   /** Question indexes the host skipped: not scored. */
   skipped: number[];
+  /** AI-written questions for this game only (quizId "ai"). */
+  custom?: Question[];
+  title?: Text;
   /** Ended by the host's End button or because the host left, not by finishing all questions. */
   endedEarly?: boolean;
 };
@@ -104,10 +107,10 @@ const cleanName = (raw: string, max = 20) => raw.replace(/\s+/g, " ").trim().sli
 export async function createGame(
   quizId: string,
   seen: string[] = [],
-  opts: { seconds?: number; teams?: string[] } = {},
+  opts: { seconds?: number; teams?: string[]; ai?: { topic: string; questions: Question[] } } = {},
 ) {
   const quiz = getQuiz(quizId);
-  if (!quiz) throw new GameError("Unknown quiz");
+  if (!quiz && !opts.ai) throw new GameError("Unknown quiz");
   const seconds = (TIMER_CHOICES as readonly number[]).includes(Number(opts.seconds))
     ? Number(opts.seconds)
     : QUESTION_SECONDS;
@@ -120,13 +123,16 @@ export async function createGame(
   if (teams.length === 1) throw new GameError("Add at least 2 teams");
 
   const hostKey = randomBytes(16).toString("hex");
-  const questionIds = drawQuestions(quiz, new Set(seen.filter((x) => typeof x === "string").slice(0, 500)));
+  const questionIds = opts.ai
+    ? opts.ai.questions.map((q) => q.id)
+    : drawQuestions(quiz!, new Set(seen.filter((x) => typeof x === "string").slice(0, 500)));
   for (let attempt = 0; attempt < 10; attempt++) {
     const pin = String(randomInt(100000, 1000000));
     const state: State = {
       pin,
-      quizId,
+      quizId: opts.ai ? "ai" : quizId,
       hostKey,
+      ...(opts.ai ? { custom: opts.ai.questions, title: { en: opts.ai.topic, ar: opts.ai.topic } } : {}),
       phase: "lobby",
       qIndex: -1,
       questionIds,
@@ -217,9 +223,12 @@ export async function skipQuestion(pin: string, hostKey: string, qIndex: number)
   await save(s);
 }
 
+/** A question of this game: its own AI questions first, then the built-in bank. */
+const lookup = (s: State, id: string | undefined) =>
+  id ? s.custom?.find((q) => q.id === id) ?? getQuestion(id) ?? null : null;
+
 function questionFor(s: State) {
-  const id = s.questionIds[s.qIndex];
-  return id ? getQuestion(id) ?? null : null;
+  return lookup(s, s.questionIds[s.qIndex]);
 }
 
 export async function submitAnswer(pin: string, playerId: string, choice: number) {
@@ -347,7 +356,7 @@ export async function view(pin: string, opts: { playerId?: string; hostKey?: str
   const correctCount = new Map(players.map((p) => [p.id, 0]));
   const answeredBy = new Map(players.map((p) => [p.id, 0]));
   const multiplierAt = (i: number) => {
-    const qq = getQuestion(s.questionIds[i]);
+    const qq = lookup(s, s.questionIds[i]);
     return qq ? POINTS_MULTIPLIER[qq.difficulty] : 1;
   };
   counted.forEach((qa, i) => {
@@ -384,6 +393,7 @@ export async function view(pin: string, opts: { playerId?: string; hostKey?: str
       return {
         qIndex: i,
         questionId,
+        text: lookup(s, questionId)?.question ?? { en: questionId, ar: questionId },
         skipped: skipped.has(i),
         answered: qa.length,
         correct: qa.filter((a) => a.correct).length,
@@ -403,10 +413,20 @@ export async function view(pin: string, opts: { playerId?: string; hostKey?: str
   return {
     pin,
     quizId: s.quizId,
+    title: s.title ?? null,
     phase,
     qIndex: s.qIndex,
     total: s.questionIds.length,
     questionId: q?.id ?? null,
+    current: q
+      ? {
+          question: q.question,
+          options: arrange(q, s.pin).options,
+          difficulty: q.difficulty,
+          type: q.type,
+          explanation: showResults ? q.explanation ?? null : null,
+        }
+      : null,
     serverNow: now,
     questionStartedAt: s.questionStartedAt,
     timeLimitMs: s.timeLimitMs,

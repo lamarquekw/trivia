@@ -1,6 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+import { useAiSet } from "./ai-client";
 import { questions as BUILT_IN, type Difficulty, type Question } from "./questions";
 
 // Medium Geography (category 22) multiple-choice questions, for practice only
@@ -128,8 +129,14 @@ export function useOpenTdb(): RemoteState {
   return useSyncExternalStore(subscribe, read, () => SERVER);
 }
 
-/** Built-in questions followed by this browser's Open Trivia DB set. */
+const NONE: Question[] = [];
+
+/** This browser's AI practice set, then built-in questions, then its Open Trivia DB set. */
 export function useAllQuestions(): Question[] {
   const { questions } = useOpenTdb();
-  return questions.length ? [...BUILT_IN, ...questions] : BUILT_IN;
+  const ai = useAiSet()?.questions ?? NONE;
+  return useMemo(
+    () => (questions.length || ai.length ? [...ai, ...BUILT_IN, ...questions] : BUILT_IN),
+    [questions, ai],
+  );
 }

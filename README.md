@@ -42,6 +42,18 @@ Live games need shared storage on Vercel, because each request can run on a diff
 
 Optional: set `NEXT_PUBLIC_SITE_URL` (for example `https://your-app.vercel.app`) so join links and QR codes always point at your main domain instead of a preview URL.
 
+## AI quizzes (OpenRouter)
+
+Hosts and players can type any topic and get an AI-written quiz in English and Arabic, for live games or practice. The questions are written on the server through [OpenRouter](https://openrouter.ai), so the API key never reaches the browser.
+
+| Variable | Purpose |
+|---|---|
+| `OPENROUTER_API_KEY` | Required. Without it the AI options are hidden. |
+| `OPENROUTER_MODEL` | Model to use. Default `google/gemma-4-31b-it:free`. |
+| `OPENROUTER_FALLBACK_MODELS` | Comma-separated models to try when the main one is busy. Default `openrouter/free`; set `none` to turn fallbacks off. |
+
+Locally, put the key in `.env.local`, which git ignores. On Vercel, add it under **Settings → Environment Variables**. Free models are rate-limited and can take a minute or more to write a quiz.
+
 ## Scripts
 
 - `npm run dev`: start the development server

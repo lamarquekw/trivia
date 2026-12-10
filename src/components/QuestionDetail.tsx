@@ -76,13 +76,15 @@ export function QuestionDetail({ id }: { id: string }) {
   }, [timing, id, dailyDate]);
 
   if (!q) {
-    // Downloaded questions live in this browser only; wait until storage has been read.
-    if (id.startsWith("otdb-") && remote.status === "loading") {
+    // Downloaded and AI questions live in this browser only; wait until storage has been read.
+    const local = id.startsWith("otdb-") || id.startsWith("ai-");
+    // `date` is null until the page is running in the browser.
+    if (local && (date === null || (id.startsWith("otdb-") && remote.status === "loading"))) {
       return <p className="mx-auto max-w-3xl px-4 py-12 text-muted">{t("loading", lang)}</p>;
     }
     return (
       <div className="mx-auto max-w-3xl px-4 py-12">
-        <p className="text-muted">{t(id.startsWith("otdb-") ? "questionGone" : "notFound", lang)}</p>
+        <p className="text-muted">{t(local ? "questionGone" : "notFound", lang)}</p>
         <Link href="/#questions" className="mt-4 inline-block text-brand underline">
           {t("back", lang)}
         </Link>

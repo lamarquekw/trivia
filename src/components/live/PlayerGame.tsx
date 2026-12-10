@@ -2,8 +2,6 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { getQuestion } from "@/lib/questions";
-import { arrange } from "@/lib/shuffle";
 import { t } from "@/lib/i18n";
 import { useLang } from "@/lib/store";
 import { api, playerKeyFor, useCountdown, useGame, useStored } from "@/lib/live-client";
@@ -33,9 +31,9 @@ export function PlayerGame({ pin }: { pin: string }) {
   if (!game || !game.you) return <Shell><p className="text-muted">{error ?? t("loading", lang)}</p></Shell>;
 
   const you = game.you;
-  const q = game.questionId ? getQuestion(game.questionId) : undefined;
-  // Same seeded order as the server and every other screen in this game.
-  const options = q ? arrange(q, pin).options : [];
+  // Sent by the server, options already in this game's shuffled order.
+  const q = game.current;
+  const options = q?.options ?? [];
   const lockedChoice = sent?.q === game.qIndex ? sent.choice : null;
   const answered = you.answered || lockedChoice !== null;
 

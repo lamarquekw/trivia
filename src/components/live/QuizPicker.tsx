@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useAiAvailable } from "@/lib/ai-client";
 import { getQuiz, QUESTION_SECONDS, quizLength, standardQuizzes as quizzes } from "@/lib/quizzes";
 import { categories } from "@/lib/questions";
 import { categoryStyle } from "@/lib/category-style";
@@ -29,6 +32,7 @@ export function QuizPicker() {
       </div>
 
       <GrandChallenge />
+      <AiQuizCard />
 
       <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {quizzes.map((quiz) => {
@@ -80,9 +84,10 @@ function GrandChallenge() {
           <h3 className="mt-3 font-display text-3xl font-bold">{quiz.name[lang]}</h3>
           <p className="mt-2 max-w-2xl leading-7 text-white/85">{quiz.blurb[lang]}</p>
           <ul className="mt-4 flex flex-wrap gap-2 text-sm">
-            {categories.map((c) => (
+            {categories.map((c, i) => (
               <li key={c.id} className="rounded-full bg-white/12 px-3 py-1 ring-1 ring-white/20">
-                <span aria-hidden>{categoryStyle[c.id].icon}</span> {c.name[lang]} · <b className="tabular-nums">{quiz.perGroup}</b>
+                <span aria-hidden>{categoryStyle[c.id].icon}</span> {c.name[lang]} ·{" "}
+                <b className="tabular-nums">{Math.min(quiz.perGroup, quiz.groups[i]?.length ?? 0)}</b>
               </li>
             ))}
           </ul>
@@ -95,5 +100,43 @@ function GrandChallenge() {
         </Link>
       </div>
     </div>
+  );
+}
+
+/** Host a quiz on any topic, written by AI. Hidden when the server has no OpenRouter key. */
+function AiQuizCard() {
+  const lang = useLang();
+  const router = useRouter();
+  const available = useAiAvailable();
+  const [topic, setTopic] = useState("");
+  if (!available) return null;
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        router.push(`/host/ai?topic=${encodeURIComponent(topic.trim())}`);
+      }}
+      className="card mt-5 flex flex-wrap items-center gap-4 border-2 border-dashed border-brand-bright/40 p-5"
+      data-testid="ai-card"
+    >
+      <span className="flex size-12 items-center justify-center rounded-2xl bg-brand-mist text-2xl" aria-hidden>
+        ✨
+      </span>
+      <div className="min-w-48 flex-1">
+        <h3 className="font-display text-lg font-bold text-brand-navy">{t("aiTitle", lang)}</h3>
+        <p className="text-sm text-muted">{t("aiBlurb", lang)}</p>
+      </div>
+      <input
+        value={topic}
+        maxLength={80}
+        onChange={(e) => setTopic(e.target.value)}
+        placeholder={t("aiPlaceholder", lang)}
+        aria-label={t("aiTopic", lang)}
+        className="field w-full bg-brand-mist sm:w-72"
+      />
+      <button type="submit" disabled={topic.trim().length < 2} className="btn-primary px-5 py-3">
+        {t("hostGame", lang)}
+      </button>
+    </form>
   );
 }

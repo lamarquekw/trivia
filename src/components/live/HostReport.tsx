@@ -1,7 +1,7 @@
 "use client";
 
 import type { GameView } from "@/lib/game-types";
-import { getQuestion, type Lang } from "@/lib/questions";
+import type { Lang } from "@/lib/questions";
 import { getQuiz } from "@/lib/quizzes";
 import { t } from "@/lib/i18n";
 
@@ -20,7 +20,7 @@ function cell(v: string | number | null | undefined) {
 function toCsv(game: GameView, report: Report, lang: Lang) {
   const rows: (string | number | null)[][] = [];
   const quiz = getQuiz(game.quizId);
-  rows.push(["Game", quiz?.name[lang] ?? game.quizId, "PIN", game.pin]);
+  rows.push(["Game", quiz?.name[lang] ?? game.title?.[lang] ?? game.quizId, "PIN", game.pin]);
   rows.push([]);
   rows.push(["Rank", "Player", "Team", "Score", "Correct", "Answered"]);
   report.players.forEach((p, i) => rows.push([i + 1, p.name, p.team ?? "", p.score, p.correct, p.answered]));
@@ -32,10 +32,9 @@ function toCsv(game: GameView, report: Report, lang: Lang) {
   rows.push([]);
   rows.push(["#", "Question", "Correct answers", "Answered", "% correct", "Average time (s)", "Skipped"]);
   report.questions.forEach((q) => {
-    const question = getQuestion(q.questionId);
     rows.push([
       q.qIndex + 1,
-      question?.question[lang] ?? q.questionId,
+      q.text[lang],
       q.correct,
       q.answered,
       pct(q.correct, q.answered),
@@ -85,7 +84,7 @@ export function HostReport({ game, lang }: { game: GameView; lang: Lang }) {
           <ol className="mt-2 space-y-2">
             {hardest.map((q) => (
               <li key={q.qIndex} className="flex items-center gap-3 rounded-2xl bg-bad-bg/60 px-4 py-3">
-                <span className="flex-1 leading-6">{getQuestion(q.questionId)?.question[lang]}</span>
+                <span className="flex-1 leading-6">{q.text[lang]}</span>
                 <span className="whitespace-nowrap text-end text-sm">
                   <b className="block text-bad tabular-nums">
                     {pct(q.correct, q.answered)}% {t("pctCorrect", lang)}
@@ -116,7 +115,7 @@ export function HostReport({ game, lang }: { game: GameView; lang: Lang }) {
                 return (
                   <tr key={q.qIndex} className="border-t border-brand-line">
                     <td className="p-2 tabular-nums text-muted">{q.qIndex + 1}</td>
-                    <td className="p-2">{getQuestion(q.questionId)?.question[lang]}</td>
+                    <td className="p-2">{q.text[lang]}</td>
                     <td className="p-2 text-end tabular-nums">
                       {q.skipped ? t("skippedLabel", lang) : p === null ? t("noAnswers", lang) : `${p}%`}
                     </td>

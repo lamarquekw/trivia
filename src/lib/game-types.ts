@@ -1,5 +1,17 @@
 // Shapes shared by the live-game API and the host/player screens.
 
+import type { Difficulty, QuestionType, Text } from "./questions";
+
+/** The question on screen, options already in this game's shuffled order. */
+export type CurrentQuestion = {
+  question: Text;
+  options: Text[];
+  difficulty: Difficulty;
+  type: QuestionType;
+  /** Reveal/finished only. */
+  explanation: Text | null;
+};
+
 export type Phase = "lobby" | "question" | "reveal" | "finished";
 
 export type RankedPlayer = { id: string; name: string; score: number; rank: number; team?: string };
@@ -11,6 +23,7 @@ export type RankedTeam = { name: string; score: number; members: number; rank: n
 export type QuestionReport = {
   qIndex: number;
   questionId: string;
+  text: Text;
   skipped: boolean;
   answered: number;
   correct: number;
@@ -24,10 +37,13 @@ export type PlayerReport = { name: string; team?: string; score: number; correct
 export type GameView = {
   pin: string;
   quizId: string;
+  /** Name of an AI quiz (its topic); null for ready-made quizzes. */
+  title: Text | null;
   phase: Phase;
   qIndex: number;
   total: number;
   questionId: string | null;
+  current: CurrentQuestion | null;
   /** Server clock at response time, so clients can correct for skew. */
   serverNow: number;
   questionStartedAt: number;

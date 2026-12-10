@@ -24,8 +24,8 @@ export type Question = {
   options: Text[];
   answer: number; // index into options
   explanation?: Text;
-  /** Set for questions downloaded from Open Trivia DB (English only). */
-  source?: "opentdb";
+  /** opentdb: downloaded from Open Trivia DB (English only); ai: written by AI for one quiz. */
+  source?: "opentdb" | "ai";
 };
 
 export const categories: { id: CategoryId; name: Text; blurb: Text }[] = [

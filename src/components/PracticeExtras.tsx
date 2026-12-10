@@ -1,7 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { clearAiSet, generatePracticeSet, useAiAvailable, useAiSet } from "@/lib/ai-client";
+import { startSession } from "@/lib/store";
 import { t } from "@/lib/i18n";
 import { loadOpenTdb, useOpenTdb } from "@/lib/opentdb";
 import { currentStreak, dailyIds, DAILY_SIZE, startDaily, useDaily, useLang, useStreak, useToday } from "@/lib/store";
@@ -89,6 +91,75 @@ export function OpenTdbPanel() {
           ↻ {remote.status === "error" ? t("moreRetry", lang) : t("moreNew", lang)}
         </button>
       )}
+    </div>
+  );
+}
+
+/** Practise any topic: AI writes a set that stays in this browser until removed or replaced. */
+export function AiPracticePanel() {
+  const lang = useLang();
+  const router = useRouter();
+  const available = useAiAvailable();
+  const set = useAiSet();
+  const [topic, setTopic] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!available) return null;
+
+  const play = (ids: string[]) => {
+    const s = startSession(ids, ids.length);
+    router.push(`/questions/${s.ids[0]}`);
+  };
+
+  return (
+    <div className="rounded-2xl bg-white px-4 py-3 text-sm ring-1 ring-brand-line" data-testid="ai-practice">
+      <form
+        className="flex flex-wrap items-center gap-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError(null);
+          try {
+            const fresh = await generatePracticeSet(topic, 10);
+            setTopic("");
+            play(fresh.questions.map((q) => q.id));
+          } catch (err) {
+            setError((err as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <span className="chip bg-brand-mist text-brand">✨ {t("aiPractice", lang)}</span>
+        <input
+          value={topic}
+          maxLength={80}
+          disabled={busy}
+          onChange={(e) => setTopic(e.target.value)}
+          placeholder={t("aiPlaceholder", lang)}
+          aria-label={t("aiTopic", lang)}
+          className="field min-w-48 flex-1 py-1.5"
+        />
+        <button type="submit" disabled={busy || topic.trim().length < 2} className="btn-primary px-4 py-1.5 text-sm">
+          {busy ? t("creating", lang) : t("aiCreate", lang)}
+        </button>
+      </form>
+      {busy && <p className="mt-2 animate-pulse text-muted">✨ {t("aiWriting", lang)}</p>}
+      {error && <p className="mt-2 text-bad">{error}</p>}
+      {set && !busy && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-muted">
+          <span className="flex-1">
+            {t("aiLoaded", lang).replace("{n}", String(set.questions.length)).replace("{topic}", set.topic)}
+          </span>
+          <button type="button" onClick={() => play(set.questions.map((q) => q.id))} className="btn-soft px-3 py-1 text-xs">
+            ▶ {t("aiPlay", lang)}
+          </button>
+          <button type="button" onClick={clearAiSet} className="rounded-full px-3 py-1 text-xs hover:bg-bad-bg hover:text-bad">
+            ✕ {t("aiClear", lang)}
+          </button>
+        </div>
+      )}
+      <p className="mt-1 text-xs text-muted">{t("aiNote", lang)}</p>
     </div>
   );
 }

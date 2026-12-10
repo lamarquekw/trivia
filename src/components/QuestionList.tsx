@@ -9,7 +9,7 @@ import { startMistakesSession, startSession, useLang, useResults } from "@/lib/s
 import { useAllQuestions } from "@/lib/opentdb";
 import { categoryStyle, difficultyStyle } from "@/lib/category-style";
 import { ScoreTracker } from "./ScoreTracker";
-import { DailyCard, OpenTdbPanel } from "./PracticeExtras";
+import { AiPracticePanel, DailyCard, OpenTdbPanel } from "./PracticeExtras";
 
 const DIFFICULTIES: Difficulty[] = ["easy", "medium", "hard"];
 const TYPES: QuestionType[] = ["multiple", "truefalse"];
@@ -221,7 +221,8 @@ export function QuestionList({ before }: { before?: React.ReactNode }) {
           </button>
         </div>
 
-        <div className="mt-3">
+        <div className="mt-3 space-y-2">
+          <AiPracticePanel />
           <OpenTdbPanel />
         </div>
 
@@ -272,6 +273,7 @@ export function QuestionList({ before }: { before?: React.ReactNode }) {
                       </span>
                       <span className="chip bg-brand-mist text-muted">{typeLabel[q.type][lang]}</span>
                       {q.source === "opentdb" && <span className="chip bg-[#e6f4ea] text-[#2f7a3e]">Open Trivia DB</span>}
+                      {q.source === "ai" && <span className="chip bg-brand-mist text-brand">✨ {t("aiBadge", lang)}</span>}
                       <span className="ms-auto text-brand opacity-0 transition group-hover:opacity-100" aria-hidden>
                         <span className="inline-block rtl:rotate-180">→</span>
                       </span>
