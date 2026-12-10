@@ -1,157 +1,286 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { loadOpenTdb, useAllQuestions, useOpenTdb } from "@/lib/opentdb";
-import { categoriesOf, TYPE_LABEL } from "@/lib/questions";
-import { useAnswers } from "@/lib/score";
-import QuestionMeta from "./QuestionMeta";
-import ScoreTracker from "./ScoreTracker";
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import { categories, getCategory, type CategoryId, type Difficulty, type QuestionType } from "@/lib/questions";
+import { difficultyLabel, t, typeLabel } from "@/lib/i18n";
+import { startMistakesSession, startSession, useLang, useResults } from "@/lib/store";
+import { useAllQuestions } from "@/lib/opentdb";
+import { categoryStyle, difficultyStyle } from "@/lib/category-style";
+import { ScoreTracker } from "./ScoreTracker";
+import { DailyCard, OpenTdbPanel } from "./PracticeExtras";
 
-const norm = (s: string) =>
-  s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const DIFFICULTIES: Difficulty[] = ["easy", "medium", "hard"];
+const TYPES: QuestionType[] = ["multiple", "truefalse"];
 
-export default function QuestionList() {
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("All");
-  const answers = useAnswers();
+/** A row of small toggle chips; clicking the active one clears it. */
+function ChipRow<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  name,
+}: {
+  label: string;
+  options: T[];
+  value: T | null;
+  onChange: (v: T | null) => void;
+  name: (v: T) => string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={label}>
+      <span className="me-1 text-xs font-semibold text-muted">{label}</span>
+      {options.map((o) => (
+        <button
+          key={o}
+          type="button"
+          aria-pressed={value === o}
+          onClick={() => onChange(value === o ? null : o)}
+          className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+            value === o ? "bg-brand text-white" : "bg-white text-ink ring-1 ring-brand-line hover:ring-brand"
+          }`}
+        >
+          {name(o)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function QuestionList({ before }: { before?: React.ReactNode }) {
+  const lang = useLang();
+  const results = useResults();
+  const router = useRouter();
   const questions = useAllQuestions();
-  const remote = useOpenTdb();
+  const [difficulty, setDifficulty] = useState<Difficulty | null>(null);
+  const [type, setType] = useState<QuestionType | null>(null);
+  const [mistakesOnly, setMistakesOnly] = useState(false);
+  const mistakes = questions.filter((q) => results[q.id] && !results[q.id].correct).length;
+  const left = questions.filter((q) => !results[q.id]).length;
+  const [query, setQuery] = useState("");
+  const [cat, setCat] = useState<CategoryId | "all">("all");
 
-  // First visit: download a set from Open Trivia DB (kept in this browser afterwards).
-  useEffect(() => {
-    loadOpenTdb();
-  }, []);
-
-  const words = norm(query).split(/\s+/).filter(Boolean);
-  const results = questions.filter((q) => {
-    if (category !== "All" && q.category !== category) return false;
-    const haystack = norm(
-      [
-        q.question,
-        q.category,
-        q.difficulty,
-        TYPE_LABEL[q.type],
-        q.source === "opentdb" ? "open trivia db opentdb" : "",
-      ].join(" "),
-    );
-    return words.every((w) => haystack.includes(w));
-  });
+  const filtered = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return questions.filter((q) => {
+      if (cat !== "all" && q.category !== cat) return false;
+      if (difficulty && q.difficulty !== difficulty) return false;
+      if (type && q.type !== type) return false;
+      if (mistakesOnly && !(results[q.id] && !results[q.id].correct)) return false;
+      if (!words.length) return true;
+      const c = getCategory(q.category);
+      const hay = [
+        q.question.en,
+        q.question.ar,
+        c.name.en,
+        c.name.ar,
+        c.blurb.en,
+        difficultyLabel[q.difficulty].en,
+        difficultyLabel[q.difficulty].ar,
+        typeLabel[q.type].en,
+        typeLabel[q.type].ar,
+        ...q.options.flatMap((o) => [o.en, o.ar]),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return words.every((w) => hay.includes(w));
+    });
+  }, [query, cat, difficulty, type, mistakesOnly, questions, results]);
 
   return (
     <>
-      <div className="px-4 pt-1 pb-2">
-        <label htmlFor="search" className="sr-only">
-          Search questions
-        </label>
-        <div className="relative">
-          <svg
-            viewBox="0 0 24 24"
-            className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
-          <input
-            id="search"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by keyword or category"
-            autoComplete="off"
-            className="h-[50px] w-full rounded-[14px] border-[1.5px] border-line bg-white pr-3.5 pl-11 text-base outline-none transition-[border] focus:border-accent"
-          />
-        </div>
-      </div>
-
-      <nav
-        aria-label="Categories"
-        className="flex gap-2 overflow-x-auto px-4 py-1.5 [scrollbar-width:none]"
-      >
-        {["All", ...categoriesOf(questions)].map((c) => (
-          <button
-            key={c}
-            className="chip"
-            aria-pressed={category === c}
-            onClick={() => setCategory(c)}
-          >
-            {c}
-          </button>
-        ))}
-      </nav>
-
-      <div className="flex flex-col gap-3 px-4 pt-3 pb-6">
-        <ScoreTracker />
-
-        <section className="panel flex items-center gap-3" aria-live="polite">
-          <div className="flex-1 text-[13.5px] leading-snug">
-            <b className="block">Open Trivia DB</b>
-            <span className="text-muted">
-              {remote.status === "loading"
-                ? "Loading medium geography questions…"
-                : remote.questions.length
-                  ? `${remote.questions.length} medium geography questions added${remote.error ? ` · ${remote.error}` : ""}`
-                  : remote.error ?? "Medium geography questions from opentdb.com"}
-            </span>
+      {/* Hero */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-brand-navy via-brand to-brand-bright text-white">
+        <div aria-hidden className="pointer-events-none absolute -top-24 -end-24 size-80 rounded-full bg-white/10 blur-2xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-32 start-1/3 size-96 rounded-full bg-[#20c4ae]/20 blur-3xl" />
+        <div className="relative mx-auto grid max-w-6xl gap-8 px-4 py-12 md:grid-cols-[1fr_340px] md:items-center md:py-16">
+          <div className="animate-rise">
+            <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-medium backdrop-blur">
+              <span aria-hidden>🎯</span> {questions.length} {t("questionsCount", lang)} · {categories.length} {t("subjects", lang)}
+            </p>
+            <h1 className="mt-4 font-display text-4xl font-bold leading-tight sm:text-5xl">{t("appTitle", lang)}</h1>
+            <p className="mt-3 max-w-xl text-lg leading-8 text-white/85">{t("appTagline", lang)}</p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link href="/#live" className="btn-white px-6 py-3 text-base">
+                <span aria-hidden>🎮</span> {t("hostGame", lang)}
+              </Link>
+              <Link href="/join" className="btn bg-white/15 px-6 py-3 text-base text-white ring-1 ring-white/40 backdrop-blur hover:bg-white/25">
+                <span aria-hidden>📱</span> {t("joinGame", lang)}
+              </Link>
+            </div>
           </div>
-          <button
-            className="btn btn-ghost h-10! rounded-xl! px-3.5! text-[13.5px]!"
-            disabled={remote.status === "loading"}
-            onClick={() => loadOpenTdb({ replace: true })}
-          >
-            {remote.questions.length ? "New set" : "Retry"}
-          </button>
-        </section>
+          <div className="animate-rise text-ink [animation-delay:120ms]">
+            <ScoreTracker />
+          </div>
+        </div>
+      </section>
 
-        <p className="eyebrow mt-2" aria-live="polite">
-          {results.length} question{results.length === 1 ? "" : "s"}
-        </p>
+      {before}
 
-        {results.map((q) => {
-          const a = answers[q.id];
-          return (
-            <Link
-              key={q.id}
-              href={`/questions/${q.id}`}
-              className="panel block transition-transform active:scale-[0.99] hover:shadow-[var(--shadow)]"
-            >
-              <div className="flex items-start gap-3">
-                <p className="flex-1 font-serif text-[17px] leading-snug">{q.question}</p>
-                {a && (
-                  <span
-                    className={`grid size-7 flex-none place-items-center rounded-full text-sm font-bold text-white ${a.correct ? "bg-ok" : "bg-err"}`}
-                    aria-label={a.correct ? "Answered correctly" : "Answered incorrectly"}
-                  >
-                    {a.correct ? "✓" : "✕"}
-                  </span>
-                )}
-              </div>
-              <div className="mt-3">
-                <QuestionMeta q={q} />
-              </div>
-            </Link>
-          );
-        })}
-
-        {results.length === 0 && (
-          <div className="py-12 text-center text-muted">
-            <h3 className="title text-ink">No questions found</h3>
-            <p className="mt-1 text-sm">Try another keyword or category.</p>
+      <div id="questions" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-14">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="font-display text-3xl font-bold text-brand-navy">{t("practice", lang)}</h2>
+            <p className="mt-1 text-muted tabular-nums">
+              {left} {t("remaining", lang)}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {mistakes > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const s = startMistakesSession(questions.map((q) => q.id));
+                  if (s) router.push(`/questions/${s.ids[0]}`);
+                }}
+                className="btn-soft px-5 py-3"
+                data-testid="review-mistakes"
+              >
+                <span aria-hidden>🔁</span> {t("reviewMistakes", lang)} ({mistakes})
+              </button>
+            )}
             <button
-              className="btn btn-ghost mt-4"
+              type="button"
               onClick={() => {
-                setQuery("");
-                setCategory("All");
+                const s = startSession(questions.map((q) => q.id));
+                router.push(`/questions/${s.ids[0]}`);
               }}
+              className="btn-primary px-6 py-3"
             >
-              Clear search
+              <span aria-hidden>▶</span> {t("startSession", lang)}
             </button>
           </div>
+        </div>
+
+        <div className="mt-6">
+          <DailyCard />
+        </div>
+
+        <div className="mt-6">
+          <label className="sr-only" htmlFor="search">
+            {t("search", lang)}
+          </label>
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 start-4 flex items-center text-muted" aria-hidden>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+            </span>
+            <input
+              id="search"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("search", lang)}
+              className="field ps-11 shadow-soft"
+            />
+          </div>
+        </div>
+
+        <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Categories">
+          {[{ id: "all" as const, name: { en: t("all", "en"), ar: t("all", "ar") } }, ...categories].map((c) => {
+            const active = cat === c.id;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setCat(c.id)}
+                className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium transition ${
+                  active ? "bg-brand-navy text-white shadow-soft" : "bg-white text-ink ring-1 ring-brand-line hover:ring-brand"
+                }`}
+              >
+                {c.id !== "all" && <span aria-hidden className="me-1">{categoryStyle[c.id].icon}</span>}
+                {c.name[lang]}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+          <ChipRow
+            label={t("difficulty", lang)}
+            options={DIFFICULTIES}
+            value={difficulty}
+            onChange={setDifficulty}
+            name={(d) => difficultyLabel[d][lang]}
+          />
+          <ChipRow label={t("type", lang)} options={TYPES} value={type} onChange={setType} name={(x) => typeLabel[x][lang]} />
+          <button
+            type="button"
+            aria-pressed={mistakesOnly}
+            onClick={() => setMistakesOnly(!mistakesOnly)}
+            className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+              mistakesOnly ? "bg-bad text-white" : "bg-white text-bad ring-1 ring-bad/30 hover:ring-bad"
+            }`}
+            data-testid="mistakes-filter"
+          >
+            ✗ {t("mistakes", lang)} ({mistakes})
+          </button>
+        </div>
+
+        <div className="mt-3">
+          <OpenTdbPanel />
+        </div>
+
+        <p className="mt-4 text-sm text-muted" aria-live="polite">
+          {t("showing", lang)} {filtered.length} {t("of", lang)} {questions.length}
+        </p>
+
+        {filtered.length === 0 ? (
+          <p className="card mt-6 p-10 text-center text-muted">
+            {mistakesOnly && mistakes === 0 ? `🎉 ${t("noMistakes", lang)}` : `🔍 ${t("noResults", lang)}`}
+          </p>
+        ) : (
+          <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {filtered.map((q) => {
+              const r = results[q.id];
+              const cs = categoryStyle[q.category];
+              return (
+                <li key={q.id}>
+                  <Link
+                    href={`/questions/${q.id}`}
+                    className="card group flex h-full flex-col p-5 transition duration-200 hover:-translate-y-1 hover:shadow-lift"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className={`flex size-9 items-center justify-center rounded-xl text-lg ${cs.tint}`} aria-hidden>
+                        {cs.icon}
+                      </span>
+                      <p className={`text-xs font-semibold ${cs.text}`}>{getCategory(q.category).name[lang]}</p>
+                      {r && (
+                        <span
+                          className={`ms-auto flex size-7 items-center justify-center rounded-full text-sm font-bold ${
+                            r.correct ? "bg-ok-bg text-ok" : "bg-bad-bg text-bad"
+                          }`}
+                          title={r.correct ? t("correct", lang) : t("incorrect", lang)}
+                        >
+                          {r.correct ? "✓" : "✗"}
+                        </span>
+                      )}
+                    </div>
+                    <h3
+                      className="mt-3 flex-1 font-medium leading-7 text-ink group-hover:text-brand"
+                      dir={q.source === "opentdb" ? "ltr" : undefined}
+                    >
+                      {q.question[lang]}
+                    </h3>
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                      <span className={`chip ${difficultyStyle[q.difficulty]}`}>
+                        {difficultyLabel[q.difficulty][lang]}
+                      </span>
+                      <span className="chip bg-brand-mist text-muted">{typeLabel[q.type][lang]}</span>
+                      {q.source === "opentdb" && <span className="chip bg-[#e6f4ea] text-[#2f7a3e]">Open Trivia DB</span>}
+                      <span className="ms-auto text-brand opacity-0 transition group-hover:opacity-100" aria-hidden>
+                        <span className="inline-block rtl:rotate-180">→</span>
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </div>
     </>

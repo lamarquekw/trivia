@@ -1,9 +1,10 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { QUESTIONS, type Difficulty, type Question, type QuestionType } from "./questions";
+import { questions as BUILT_IN, type Difficulty, type Question } from "./questions";
 
-// Medium Geography (category 22) multiple-choice questions.
+// Medium Geography (category 22) multiple-choice questions, for practice only
+// (live games run on the server with the built-in bilingual questions).
 // encode=url3986 returns every string URL-encoded, so there are no HTML entities to unpick.
 const API_URL =
   "https://opentdb.com/api.php?amount=10&category=22&difficulty=medium&type=multiple&encode=url3986";
@@ -11,7 +12,6 @@ const API_URL =
 type ApiQuestion = {
   type: string;
   difficulty: string;
-  category: string;
   question: string;
   correct_answer: string;
   incorrect_answers: string[];
@@ -23,7 +23,7 @@ export type RemoteState = {
   error?: string;
 };
 
-const KEY = "trivia-opentdb-v1";
+const KEY = "trivia:opentdb-v2";
 const INITIAL: RemoteState = { status: "idle", questions: [] };
 // While the server renders and the page hydrates, storage hasn't been read yet.
 const SERVER: RemoteState = { status: "loading", questions: [] };
@@ -38,36 +38,30 @@ const decode = (s: string) => {
   }
 };
 
-// Small stable string hash (djb2) for ids and a fixed answer order.
+// Small stable string hash (djb2) for ids.
 function hash(s: string) {
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
   return h;
 }
 
-function shuffle<T>(items: T[], seed: number) {
-  const out = items.slice();
-  let x = seed || 1;
-  for (let i = out.length - 1; i > 0; i--) {
-    x = (Math.imul(x, 1103515245) + 12345) >>> 0;
-    const j = x % (i + 1);
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
+// English only: the Arabic text is the English text (the screen notes it).
+const same = (s: string) => ({ en: s, ar: s });
 
 function toQuestion(q: ApiQuestion): Question {
   const question = decode(q.question);
-  const answer = decode(q.correct_answer);
-  const h = hash(question);
+  const isTf = q.type === "boolean";
+  const correct = decode(q.correct_answer);
+  const options = isTf ? ["True", "False"] : [correct, ...q.incorrect_answers.map(decode)];
   return {
-    id: `otdb-${h.toString(36)}`,
-    category: decode(q.category).replace(/^.*?:\s*/, ""), // "Entertainment: Film" -> "Film"
+    id: `otdb-${hash(question).toString(36)}`,
+    category: "geography",
     difficulty: (["easy", "medium", "hard"].includes(q.difficulty) ? q.difficulty : "medium") as Difficulty,
-    type: (q.type === "boolean" ? "boolean" : "multiple") as QuestionType,
-    question,
-    options: q.type === "boolean" ? ["True", "False"] : shuffle([answer, ...q.incorrect_answers.map(decode)], h),
-    answer,
+    type: isTf ? "truefalse" : "multiple",
+    question: same(question),
+    options: options.map(same),
+    // Options are shuffled when shown, so storing the right one first is fine.
+    answer: isTf ? (correct === "True" ? 0 : 1) : 0,
     source: "opentdb",
   };
 }
@@ -101,8 +95,8 @@ function subscribe(l: () => void) {
 }
 
 /**
- * Downloads a new set of questions. The set is kept in this browser so question
- * links and scores stay stable until the player asks for new questions.
+ * Downloads a set of questions. The set is kept in this browser so question
+ * links and scores stay stable until the player asks for a new set.
  */
 export async function loadOpenTdb({ replace = false } = {}) {
   const cur = read();
@@ -118,14 +112,15 @@ export async function loadOpenTdb({ replace = false } = {}) {
     if (!res.ok) throw new Error(res.status === 429 ? "Too many requests, try again shortly." : `HTTP ${res.status}`);
     const data = (await res.json()) as { response_code: number; results: ApiQuestion[] };
     if (data.response_code !== 0) throw new Error(`Open Trivia DB returned code ${data.response_code}.`);
-    const bundled = new Set(QUESTIONS.map((q) => q.id));
-    const seen = new Set<string>();
-    const questions = data.results
-      .map(toQuestion)
-      .filter((q) => !bundled.has(q.id) && !seen.has(q.id) && !!seen.add(q.id));
+    const seen = new Set(BUILT_IN.map((q) => q.id));
+    const questions = data.results.map(toQuestion).filter((q) => !seen.has(q.id) && !!seen.add(q.id));
     set({ status: "ready", questions });
   } catch (err) {
-    set({ ...cur, status: cur.questions.length ? "ready" : "error", error: err instanceof Error ? err.message : "Could not load questions." });
+    set({
+      ...cur,
+      status: cur.questions.length ? "ready" : "error",
+      error: err instanceof Error ? err.message : "Could not load questions.",
+    });
   }
 }
 
@@ -136,5 +131,5 @@ export function useOpenTdb(): RemoteState {
 /** Built-in questions followed by this browser's Open Trivia DB set. */
 export function useAllQuestions(): Question[] {
   const { questions } = useOpenTdb();
-  return questions.length ? [...QUESTIONS, ...questions] : QUESTIONS;
+  return questions.length ? [...BUILT_IN, ...questions] : BUILT_IN;
 }
